@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deal Da Car — cinque stili 3D</title>
+<meta name="claude:search" content="Pagina di confronto con cinque scene 3D interattive della stessa officina di un gioco gestionale: diorama low-poly, voxel a cubetti, notte cinematica con neon e pioggia, miniatura serale con luci calde e rendering architettonico di giorno con siepi, graminacee e alberi. Si ruota e si zooma ogni scena, si può togliere il tetto per vedere l'interno e si leggono pro e contro di ogni stile. Ricorda un plastico da tavolo, un mondo a mattoncini, una scena da film notturno, un modellino all'imbrunire e il render di un architetto.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&family=Barlow+Condensed:wght@400;600&family=Fredoka:wght@500;600&family=Pixelify+Sans:wght@400;600&family=Silkscreen&family=Yellowtail&display=swap">
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/"
+  }
+}
+</script>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f3ef,#111214);--ink:light-dark(#17181b,#ecebe6);--muted:light-dark(#575a62,#a6a9b0);--card:light-dark(#ffffff,#1b1c1f);--line:light-dark(#dcd9d1,#2e3034);--accent:light-dark(#c4223a,#ff5d6c);--bar:light-dark(#c9c5bb,#3a3c41)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+header{border-bottom:1px solid var(--line)}
+header .wrap{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;padding-block:14px}
+.brand{font-weight:800;font-stretch:118%;font-size:19px}
+header span:last-child{color:var(--muted);font-size:15px}
+h1{font-size:clamp(32px,5vw,50px);line-height:1.05;font-weight:800;font-stretch:112%;margin:28px 0 10px;max-width:22ch}
+.lede{font-size:17px;max-width:68ch;margin:0 0 22px;color:var(--muted)}
+.tabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-bottom:14px}
+.tabs button{font:inherit;color:inherit;text-align:start;background:transparent;border:2px solid var(--line);border-radius:12px;padding:12px 14px;min-height:44px;cursor:pointer;display:grid;grid-template-columns:auto 1fr;column-gap:12px;align-items:center}
+.tabs button:hover{border-color:var(--muted)}
+.tabs button[aria-selected=true]{border-color:var(--accent);background:var(--card)}
+.tabs button:focus-visible,.tool:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.tabs b{grid-row:span 2;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-size:19px;font-weight:800;background:var(--ink);color:var(--bg)}
+.tabs button[aria-selected=true] b{background:var(--accent);color:#fff}
+.tabs strong{font-size:17px;font-weight:700}
+.tabs small{font-size:14px;color:var(--muted)}
+.stage{position:relative;width:100%;aspect-ratio:16/9;max-height:78vh;border-radius:14px;overflow:hidden;background:#0b0f18;isolation:isolate}
+.stage[data-style=diorama]{background:linear-gradient(180deg,#fbe2c6 0%,#f6efe0 45%,#cfe5ec 100%)}
+.stage[data-style=voxel]{background:linear-gradient(180deg,#6cc4fb 0%,#bfe9ff 70%,#e2f6ff 100%)}
+.stage[data-style=notte]{background:#05070d}
+.stage[data-style=sera]{background:radial-gradient(ellipse at 50% 40%,#57524e 0%,#3a3735 55%,#262423 100%)}
+.stage[data-style=archviz]{background:linear-gradient(180deg,#4f86c6 0%,#a9c8e6 70%,#dfe8ee 100%)}
+#gl{position:absolute;inset:0}
+#gl canvas{width:100%;height:100%;display:block;touch-action:none}
+.loading{position:absolute;inset:0;display:grid;place-items:center;font-size:16px;color:#fff;background:rgba(10,12,18,.55);z-index:5;padding:20px;text-align:center}
+.loading[hidden]{display:none}
+.tool{position:absolute;top:12px;right:12px;z-index:4;font:600 15px Archivo,sans-serif;min-height:44px;padding:0 16px;border-radius:22px;border:0;cursor:pointer;background:rgba(18,20,24,.78);color:#fff}
+.tool[aria-pressed=true]{background:#fff;color:#17181b}
+.hint{font-size:14px;color:var(--muted);margin:8px 0 0}
+
+/* HUD di prova, uno per stile */
+.hud{position:absolute;inset:0;pointer-events:none;z-index:3}
+.hud[hidden]{display:none}
+.stars{position:relative;display:inline-block;letter-spacing:1px;white-space:nowrap}
+.stars i{position:absolute;inset:0 auto 0 0;overflow:hidden;font-style:normal}
+.hud-a{font-family:Fredoka,sans-serif;color:#3b2a1d}
+.hud-a .row{position:absolute;top:12px;left:12px;right:150px;display:flex;flex-wrap:wrap;gap:8px}
+.hud-a .chip{background:#fff8ec;border-radius:20px;padding:6px 14px;font-weight:500;font-size:16px;box-shadow:0 3px 0 rgba(120,80,40,.25)}
+.hud-a .chip b{font-weight:600}
+.hud-a .stars{color:#e1d3bd}.hud-a .stars i{color:#f0a92e}
+.hud-a .talk{position:absolute;left:12px;bottom:12px;display:flex;gap:10px;align-items:flex-end;max-width:min(460px,calc(100% - 24px))}
+.hud-a .face{flex:none;width:52px;height:52px;border-radius:50%;background:#3f66a3;color:#fff;display:grid;place-items:center;font-weight:600;font-size:22px;border:3px solid #fff8ec}
+.hud-a .bubble{background:#fff8ec;border-radius:18px 18px 18px 4px;padding:10px 14px;font-size:16px;box-shadow:0 3px 0 rgba(120,80,40,.25)}
+.hud-a .bubble b{display:block;font-size:14px;color:#9a5a2c}
+.hud-b{font-family:"Pixelify Sans",monospace;color:#1a1a2e}
+.hud-b .row{position:absolute;top:12px;left:12px;right:150px;display:flex;flex-wrap:wrap;gap:6px}
+.hud-b .chip{background:#fff;border:3px solid #1a1a2e;padding:4px 10px;font:15px Silkscreen,monospace;box-shadow:4px 4px 0 #1a1a2e}
+.hud-b .stars{color:#c9c9d6}.hud-b .stars i{color:#f5b700}
+.hud-b .box{position:absolute;left:12px;right:12px;bottom:12px;max-width:560px;background:#1a1a2e;color:#fff;border:3px solid #fff;outline:3px solid #1a1a2e;padding:10px 14px;font-size:17px}
+.hud-b .box b{color:#ffd23f;font-weight:600}
+.hud-c{font-family:"Barlow Condensed",sans-serif;color:#e9edf5}
+.hud-c .row{position:absolute;top:12px;left:12px;right:150px;display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline;background:linear-gradient(90deg,rgba(8,10,16,.7),rgba(8,10,16,0));padding:8px 14px;border-radius:6px;max-width:520px}
+.hud-c .row span{font-size:18px}
+.hud-c .row b{font-weight:600;font-size:22px}
+.hud-c .stars{color:#3d4352}.hud-c .stars i{color:#ffc46b}
+.hud-c .sub{position:absolute;left:0;right:0;bottom:0;padding:40px 16px 16px;text-align:center;background:linear-gradient(0deg,rgba(0,0,0,.75),rgba(0,0,0,0));font-size:21px}
+.hud-c .sub b{color:#ff8a97;font-weight:600}
+.hud-d{font-family:Archivo,sans-serif;color:#f3eee6}
+.hud-d .row{position:absolute;top:12px;left:12px;right:150px;display:flex;flex-wrap:wrap;gap:6px}
+.hud-d .chip{background:rgba(24,22,21,.72);border:1px solid rgba(255,220,170,.22);border-radius:8px;padding:6px 12px;font-size:15px;backdrop-filter:blur(6px)}
+.hud-d .chip b{font-weight:700;color:#ffd49a}
+.hud-d .stars{color:#5b534c}.hud-d .stars i{color:#ffc46b}
+.hud-d .card{position:absolute;margin:0;left:12px;bottom:12px;max-width:min(440px,calc(100% - 24px));background:rgba(24,22,21,.82);border-left:3px solid #ffb35c;border-radius:8px;padding:10px 14px;font-size:16px;backdrop-filter:blur(6px)}
+.hud-d .card b{display:block;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:#ffb35c}
+.hud-e{font-family:Archivo,sans-serif;color:#1d232b}
+.hud-e .row{position:absolute;top:12px;left:12px;right:150px;display:flex;flex-wrap:wrap;gap:6px}
+.hud-e .chip{background:rgba(255,255,255,.9);border-radius:10px;padding:6px 12px;font-size:15px;box-shadow:0 4px 14px rgba(20,40,70,.18)}
+.hud-e .chip b{font-weight:700}
+.hud-e .stars{color:#cfd5dc}.hud-e .stars i{color:#e0a020}
+.hud-e .card{position:absolute;left:12px;bottom:12px;display:flex;gap:12px;align-items:center;max-width:min(460px,calc(100% - 24px));background:rgba(255,255,255,.92);border-radius:14px;padding:10px 16px 10px 10px;font-size:16px;box-shadow:0 8px 24px rgba(20,40,70,.22)}
+.hud-e .face{flex:none;width:44px;height:44px;border-radius:50%;background:#2e4a6e;color:#fff;display:grid;place-items:center;font-weight:700;font-size:19px}
+.hud-e .card b{display:block;font-size:13px;color:#5a6673}
+
+/* Scheda dello stile e confronto */
+.about{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:20px 40px;margin:30px 0 10px}
+.about[hidden]{display:none}
+.about h2{font-size:30px;line-height:1.1;font-weight:800;font-stretch:110%;margin:0 0 10px}
+.about p{margin:0;max-width:62ch}
+.about h3{font-size:16px;font-weight:700;margin:0 0 6px}
+.about ul{margin:0 0 16px;padding-inline-start:20px}
+.about li{margin-bottom:4px}
+.about .con h3{color:var(--accent)}
+.compare{margin:34px 0 0;padding-top:24px;border-top:1px solid var(--line)}
+.compare h2{font-size:26px;line-height:1.1;font-weight:800;font-stretch:110%;margin:0 0 4px}
+.compare .note{color:var(--muted);font-size:14px;margin:0 0 18px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 40px}
+.crit h3{font-size:16px;font-weight:700;margin:0 0 8px}
+.bar{display:grid;grid-template-columns:22px minmax(0,1fr) 34px;gap:10px;align-items:center;font-size:14px;margin-bottom:6px;color:var(--muted)}
+.bar div{height:12px;border-radius:6px;background:color-mix(in srgb,var(--bar) 45%,transparent)}
+.bar div span{display:block;height:100%;border-radius:6px;background:var(--bar)}
+.bar.on{color:var(--ink);font-weight:700}
+.bar.on div span{background:var(--accent)}
+footer{margin:40px 0 50px;padding:20px 22px;border-radius:14px;background:var(--card);border:1px solid var(--line)}
+footer p{margin:0;max-width:75ch;font-size:17px}
+@media(max-width:760px){
+  .tabs{grid-template-columns:minmax(0,1fr)}
+  .stage{aspect-ratio:4/5;max-height:70vh}
+  .about,.grid{grid-template-columns:minmax(0,1fr)}
+  .hud-a .row,.hud-b .row,.hud-c .row,.hud-d .row,.hud-e .row{right:12px;top:66px}
+  .hud-c .sub{font-size:18px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><span class="brand">Deal Da Car</span><span>Prova di stile · officina del capitolo 1</span></div></header>
+<main class="wrap">
+  <h1>Cinque stili 3D per l'officina di Gino</h1>
+  <p class="lede">La stessa scena disegnata in cinque modi: l'officina di San Brunello, la Valtena Lumo sul ponte, un cliente sul piazzale e Gino sulla porta. D ed E seguono le due immagini di riferimento, con una vegetazione più curata: ciuffi d'erba mossi dal vento, graminacee, siepi e alberi a più chiome. Ruota la scena, avvicinati, togli il tetto, poi scegli lo stile.</p>
+
+  <div class="tabs" role="tablist" aria-label="Stili">
+    <button role="tab" id="tab-diorama" data-id="diorama" aria-selected="true" aria-controls="stage"><b>A</b><strong>Diorama low-poly</strong><small>Un plastico in miniatura, luce di mattina</small></button>
+    <button role="tab" id="tab-voxel" data-id="voxel" aria-selected="false" aria-controls="stage"><b>B</b><strong>Voxel</strong><small>Tutto a cubetti, come un giocattolo</small></button>
+    <button role="tab" id="tab-notte" data-id="notte" aria-selected="false" aria-controls="stage"><b>C</b><strong>Notte cinematica</strong><small>Neon, pioggia e asfalto bagnato</small></button>
+    <button role="tab" id="tab-sera" data-id="sera" aria-selected="false" aria-controls="stage"><b>D</b><strong>Miniatura serale</strong><small>Dal riferimento 1: modellino all'imbrunire</small></button>
+    <button role="tab" id="tab-archviz" data-id="archviz" aria-selected="false" aria-controls="stage"><b>E</b><strong>Rendering architettonico</strong><small>Dal riferimento 2: luce del giorno, vetro e verde</small></button>
+  </div>
+
+  <section class="stage" id="stage" data-style="diorama" role="tabpanel" aria-label="Scena 3D">
+    <div id="gl"></div>
+
+    <div class="hud hud-a" data-for="diorama" aria-hidden="true">
+      <div class="row">
+        <span class="chip"><b>Giorno 1</b> · lunedì</span>
+        <span class="chip"><b>€ 5.000</b></span>
+        <span class="chip"><span class="stars">★★★★★<i style="width:50%">★★★★★</i></span></span>
+        <span class="chip">Lavori 0/20</span>
+      </div>
+      <div class="talk"><span class="face">G</span><span class="bubble"><b>Gino</b>La cantina non si apre. Mai.</span></div>
+    </div>
+    <div class="hud hud-b" data-for="voxel" aria-hidden="true" hidden>
+      <div class="row">
+        <span class="chip">GIORNO 1</span>
+        <span class="chip">€ 5.000</span>
+        <span class="chip"><span class="stars">★★★★★<i style="width:50%">★★★★★</i></span></span>
+        <span class="chip">LAVORI 0/20</span>
+      </div>
+      <div class="box"><b>GINO:</b> La cantina non si apre. Mai.</div>
+    </div>
+    <div class="hud hud-c" data-for="notte" aria-hidden="true" hidden>
+      <div class="row">
+        <span><b>Giorno 1</b> · 21:40 · pioggia</span>
+        <span><b>€ 5.000</b></span>
+        <span class="stars">★★★★★<i style="width:50%">★★★★★</i></span>
+      </div>
+      <p class="sub"><b>Gino</b> — La cantina non si apre. Mai.</p>
+    </div>
+    <div class="hud hud-d" data-for="sera" aria-hidden="true" hidden>
+      <div class="row">
+        <span class="chip"><b>Giorno 1</b> · 19:30</span>
+        <span class="chip"><b>€ 5.000</b></span>
+        <span class="chip"><span class="stars">★★★★★<i style="width:50%">★★★★★</i></span></span>
+        <span class="chip">Lavori 0/20</span>
+      </div>
+      <p class="card"><b>Gino</b>La cantina non si apre. Mai.</p>
+    </div>
+    <div class="hud hud-e" data-for="archviz" aria-hidden="true" hidden>
+      <div class="row">
+        <span class="chip"><b>Giorno 1</b> · 11:00</span>
+        <span class="chip"><b>€ 5.000</b></span>
+        <span class="chip"><span class="stars">★★★★★<i style="width:50%">★★★★★</i></span></span>
+        <span class="chip">Lavori 0/20</span>
+      </div>
+      <div class="card"><span class="face">G</span><span><b>Gino</b>La cantina non si apre. Mai.</span></div>
+    </div>
+
+    <button class="tool" id="interior" type="button" aria-pressed="false">Vedi dentro</button>
+    <div class="loading" id="loading">Carico la scena…</div>
+  </section>
+  <p class="hint">Trascina per ruotare, rotella o due dita per lo zoom. «Vedi dentro» toglie il tetto, come farebbe il gioco.</p>
+
+  <article class="about" data-for="diorama">
+    <div>
+      <h2>A · Diorama low-poly</h2>
+      <p>L'officina come un plastico da tavolo: facce piatte, colori caldi da paese di collina, luce di metà mattina e una camera isometrica da gestionale. I dettagli raccontano il posto: coppi sul tetto, persiane verdi, il limone in vaso, la porta della cantina col lucchetto.</p>
+    </div>
+    <div>
+      <h3>Punti forti</h3>
+      <ul>
+        <li>Si legge benissimo: postazioni, auto e persone si distinguono anche da lontano.</li>
+        <li>Le auto inventate restano riconoscibili: Lumo, Orsa e Fulmine avranno sagome diverse.</li>
+        <li>Leggero: gira bene anche su tablet.</li>
+        <li>Modelli semplici: nuove auto e nuove sedi si fanno in fretta.</li>
+      </ul>
+      <div class="con"><h3>Da tenere a mente</h3>
+      <ul><li>Tono sereno: per i colpi di scena (la cantina, la Saetta, il finale) servono luci ed effetti dedicati.</li></ul></div>
+    </div>
+  </article>
+  <article class="about" data-for="voxel" hidden>
+    <div>
+      <h2>B · Voxel</h2>
+      <p>Tutto costruito a cubetti da 33 cm, come un giocattolo a mattoncini, persino la scritta OFFICINA sull'insegna. Colori pieni, ombre nette, il ponte che sale a scatti.</p>
+    </div>
+    <div>
+      <h3>Punti forti</h3>
+      <ul>
+        <li>Stile riconoscibile e simpatico, si ricorda subito.</li>
+        <li>È il più rapido da produrre: auto, oggetti e sedi si disegnano con un editor voxel.</li>
+        <li>Ingrandire l'officina blocco per blocco viene naturale, anche come meccanica di gioco.</li>
+      </ul>
+      <div class="con"><h3>Da tenere a mente</h3>
+      <ul>
+        <li>Tono più infantile: stona un po' con corruzione, ricatti e tradimenti della trama.</li>
+        <li>A questa risoluzione le auto si somigliano: Lumo e Strada vanno distinte con colori e forme molto marcati.</li>
+      </ul></div>
+    </div>
+  </article>
+  <article class="about" data-for="notte" hidden>
+    <div>
+      <h2>C · Notte cinematica</h2>
+      <p>Materiali realistici, asfalto bagnato con le pozzanghere, insegna al neon che ogni tanto sfarfalla, pioggia e bagliori. Un cliente arriva a fari accesi, Gino lo aspetta sulla porta, e in collina si vedono le luci del paese.</p>
+    </div>
+    <div>
+      <h3>Punti forti</h3>
+      <ul>
+        <li>Il massimo dell'atmosfera: perfetto per il mistero della Saetta e per i quattro finali.</li>
+        <li>Vernici lucide e riflessi: le Valtena fanno venire voglia di venderle.</li>
+        <li>Giorno, notte, pioggia e stagioni diventano eventi di gioco.</li>
+      </ul>
+      <div class="con"><h3>Da tenere a mente</h3>
+      <ul>
+        <li>Ogni modello richiede molto più lavoro.</li>
+        <li>Più pesante: su tablet e PC vecchi va alleggerito.</li>
+        <li>Di notte si legge peggio: per la gestione di tutti i giorni serve anche una versione diurna.</li>
+      </ul></div>
+    </div>
+  </article>
+  <article class="about" data-for="sera" hidden>
+    <div>
+      <h2>D · Miniatura serale</h2>
+      <p>Come il primo riferimento: un modellino pulito su un lotto d'angolo, appoggiato su uno sfondo da studio. Intonaco bianco, tetto scuro con le cornici bianche, finestre calde, lampioncini e paletti accesi. Il verde è fatto di ciuffi d'erba nelle aiuole e alberi a chiome tonde, tutto mosso dal vento.</p>
+    </div>
+    <div>
+      <h3>Punti forti</h3>
+      <ul>
+        <li>Elegante e leggibile insieme: la camera isometrica resta quella di un gestionale, ma c'è atmosfera.</li>
+        <li>Le luci raccontano lo stato del gioco: finestra accesa vuol dire lavoro in corso, insegna spenta vuol dire officina chiusa.</li>
+        <li>Forme semplici e materiali puliti: auto, edifici e sedi nuove si producono in fretta.</li>
+      </ul>
+      <div class="con"><h3>Da tenere a mente</h3>
+      <ul>
+        <li>Colori smorzati: per giocare tutto il giorno serve anche una versione diurna, che con questo stile viene facile.</li>
+      </ul></div>
+    </div>
+  </article>
+  <article class="about" data-for="archviz" hidden>
+    <div>
+      <h2>E · Rendering architettonico</h2>
+      <p>Come il secondo riferimento: luce piena di mezzogiorno, cielo vero, rivestimento in doghe, listelli di legno, grandi vetrate e telai in acciaio scuro. Attorno ci sono una siepe alta, graminacee nelle fioriere, un prato con i ciuffi, la lavanda, un vialetto di pietre e alberi fatti di foglie.</p>
+    </div>
+    <div>
+      <h3>Punti forti</h3>
+      <ul>
+        <li>È il più vicino a una foto: ottimo per presentare il gioco e per mostrare le sedi nuove e gli showroom.</li>
+        <li>Materiali credibili: vetro, legno e acciaio fanno capire subito quanto vale una sede.</li>
+        <li>Racconta bene la crescita, dall'officina di paese alla concessionaria di vetro.</li>
+      </ul>
+      <div class="con"><h3>Da tenere a mente</h3>
+      <ul>
+        <li>È il più costoso da produrre e il più pesante da far girare.</li>
+        <li>La vista bassa e realistica è più adatta alle scene di trama che alla gestione di tutti i giorni.</li>
+      </ul></div>
+    </div>
+  </article>
+
+  <section class="compare">
+    <h2>Come si confrontano</h2>
+    <p class="note">Mia stima da 1 a 5, per un gestionale giocato su PC e tablet.</p>
+    <div class="grid" id="grid"></div>
+  </section>
+
+  <footer><p>Scrivimi in chat la lettera che preferisci. Si può anche mescolare: per esempio la miniatura D per la gestione di tutti i giorni, con una versione diurna, e il rendering E o la notte C per le scene di trama.</p></footer>
+</main>
+
+<script type="module">
+{
+  const MODULES = { diorama: './scene-diorama.js', voxel: './scene-voxel.js', notte: './scene-notte.js', sera: './scene-sera.js', archviz: './scene-archviz.js' };
+  const CRITERIA = [
+    ['Si capisce cosa succede in officina', { A: 5, B: 4, C: 3, D: 4, E: 3 }],
+    ['Atmosfera per la trama', { A: 3, B: 2, C: 5, D: 4, E: 4 }],
+    ['Facilità nel creare auto, persone e sedi', { A: 4, B: 5, C: 2, D: 4, E: 2 }],
+    ['Leggerezza su tablet e PC modesti', { A: 5, B: 4, C: 2, D: 3, E: 2 }],
+  ];
+  const LETTER = { diorama: 'A', voxel: 'B', notte: 'C', sera: 'D', archviz: 'E' };
+
+  const $ = (id) => document.getElementById(id);
+  const stage = $('stage'), gl = $('gl'), loading = $('loading'), toggle = $('interior');
+  const tabs = [...document.querySelectorAll('.tabs button')];
+  let current = null, token = 0, interior = false;
+
+  const renderCompare = (letter) => {
+    $('grid').innerHTML = CRITERIA.map(([label, s]) => `
+      <div class="crit"><h3>${label}</h3>${['A', 'B', 'C', 'D', 'E'].map((k) => `
+        <div class="bar${k === letter ? ' on' : ''}"><span>${k}</span><div><span style="width:${s[k] * 20}%"></span></div><span>${s[k]}/5</span></div>`).join('')}
+      </div>`).join('');
+  };
+
+  async function show(id) {
+    if (!MODULES[id]) id = 'diorama';
+    const my = ++token;
+    for (const t of tabs) t.setAttribute('aria-selected', String(t.dataset.id === id));
+    for (const el of document.querySelectorAll('[data-for]')) el.hidden = el.dataset.for !== id;
+    stage.dataset.style = id;
+    stage.setAttribute('aria-labelledby', 'tab-' + id);
+    renderCompare(LETTER[id]);
+    loading.hidden = false;
+    loading.textContent = 'Carico la scena…';
+    current?.dispose();
+    current = null;
+    try {
+      const mod = await import(MODULES[id]);
+      if (my !== token) return;
+      const scene = await mod.mount(gl);
+      if (my !== token) { scene.dispose(); return; }
+      current = scene;
+      current.setInterior(interior);
+      loading.hidden = true;
+    } catch (err) {
+      console.error(err);
+      if (my === token) loading.textContent = 'La scena non si è caricata. Ricarica la pagina, oppure aprila da un computer con la grafica 3D attiva.';
+    }
+  }
+
+  const fromHash = () => (location.hash || '#diorama').slice(1);
+  for (const t of tabs) t.addEventListener('click', () => {
+    if (location.hash === '#' + t.dataset.id) return;
+    location.hash = t.dataset.id;
+  });
+  document.querySelector('.tabs').addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    const i = tabs.indexOf(document.activeElement);
+    if (i < 0) return;
+    const next = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+    next.focus();
+    next.click();
+  });
+  toggle.addEventListener('click', () => {
+    interior = !interior;
+    toggle.setAttribute('aria-pressed', String(interior));
+    toggle.textContent = interior ? 'Rimetti il tetto' : 'Vedi dentro';
+    current?.setInterior(interior);
+  });
+  addEventListener('hashchange', () => show(fromHash()));
+  show(fromHash());
+}
+</script>
+</body>
+</html>
