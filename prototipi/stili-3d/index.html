@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Deal Da Car — cinque stili 3D</title>
-<meta name="claude:search" content="Pagina di confronto con cinque scene 3D interattive della stessa officina di un gioco gestionale: diorama low-poly, voxel a cubetti, notte cinematica con neon e pioggia, miniatura serale con luci calde e rendering architettonico di giorno con siepi, graminacee e alberi. Si ruota e si zooma ogni scena, si può togliere il tetto per vedere l'interno e si leggono pro e contro di ogni stile. Ricorda un plastico da tavolo, un mondo a mattoncini, una scena da film notturno, un modellino all'imbrunire e il render di un architetto.">
+<title>Deal Da Car — sei stili 3D</title>
+<meta name="claude:search" content="Pagina di confronto con sei scene 3D interattive della stessa officina di un gioco gestionale: diorama low-poly, voxel a cubetti, notte cinematica con neon e pioggia, miniatura serale con luci calde e rendering architettonico di giorno con siepi, graminacee e alberi, e uno spaccato esploso da cantiere in cui l'officina si scompone a strati: platea, solai, pareti a telaio, finestre, capriate. Si ruota e si zooma ogni scena, si può togliere il tetto per vedere l'interno e si leggono pro e contro di ogni stile. Ricorda un plastico da tavolo, un mondo a mattoncini, una scena da film notturno, un modellino all'imbrunire, il render di un architetto e lo spaccato di un edificio in costruzione.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&family=Barlow+Condensed:wght@400;600&family=Fredoka:wght@500;600&family=Pixelify+Sans:wght@400;600&family=Silkscreen&family=Yellowtail&display=swap">
@@ -28,7 +28,7 @@ header .wrap{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;padding-b
 header span:last-child{color:var(--muted);font-size:15px}
 h1{font-size:clamp(32px,5vw,50px);line-height:1.05;font-weight:800;font-stretch:112%;margin:28px 0 10px;max-width:22ch}
 .lede{font-size:17px;max-width:68ch;margin:0 0 22px;color:var(--muted)}
-.tabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-bottom:14px}
+.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:14px}
 .tabs button{font:inherit;color:inherit;text-align:start;background:transparent;border:2px solid var(--line);border-radius:12px;padding:12px 14px;min-height:44px;cursor:pointer;display:grid;grid-template-columns:auto 1fr;column-gap:12px;align-items:center}
 .tabs button:hover{border-color:var(--muted)}
 .tabs button[aria-selected=true]{border-color:var(--accent);background:var(--card)}
@@ -43,6 +43,7 @@ h1{font-size:clamp(32px,5vw,50px);line-height:1.05;font-weight:800;font-stretch:
 .stage[data-style=notte]{background:#05070d}
 .stage[data-style=sera]{background:radial-gradient(ellipse at 50% 40%,#57524e 0%,#3a3735 55%,#262423 100%)}
 .stage[data-style=archviz]{background:linear-gradient(180deg,#4f86c6 0%,#a9c8e6 70%,#dfe8ee 100%)}
+.stage[data-style=spaccato]{background:linear-gradient(180deg,#7290b9 0%,#c4ccd6 64%,#a89d9c 64.2%,#8a7e7d 100%)}
 #gl{position:absolute;inset:0}
 #gl canvas{width:100%;height:100%;display:block;touch-action:none}
 .loading{position:absolute;inset:0;display:grid;place-items:center;font-size:16px;color:#fff;background:rgba(10,12,18,.55);z-index:5;padding:20px;text-align:center}
@@ -93,6 +94,14 @@ h1{font-size:clamp(32px,5vw,50px);line-height:1.05;font-weight:800;font-stretch:
 .hud-e .card{position:absolute;left:12px;bottom:12px;display:flex;gap:12px;align-items:center;max-width:min(460px,calc(100% - 24px));background:rgba(255,255,255,.92);border-radius:14px;padding:10px 16px 10px 10px;font-size:16px;box-shadow:0 8px 24px rgba(20,40,70,.22)}
 .hud-e .face{flex:none;width:44px;height:44px;border-radius:50%;background:#2e4a6e;color:#fff;display:grid;place-items:center;font-weight:700;font-size:19px}
 .hud-e .card b{display:block;font-size:13px;color:#5a6673}
+.hud-f{font-family:Archivo,sans-serif;color:#1d232b}
+.hud-f .row{position:absolute;top:12px;left:12px;right:150px;display:flex;flex-wrap:wrap;gap:6px}
+.hud-f .chip{background:rgba(255,255,255,.92);border-radius:4px;border-bottom:3px solid #cf874a;padding:5px 12px;font-size:15px;box-shadow:0 4px 14px rgba(30,40,60,.16)}
+.hud-f .chip b{font-weight:700}
+.hud-f .stars{color:#cfd3d8}.hud-f .stars i{color:#cf874a}
+.hud-f .card{position:absolute;left:12px;bottom:12px;display:flex;gap:12px;align-items:center;max-width:min(460px,calc(100% - 24px));background:rgba(255,255,255,.94);border-radius:6px;padding:10px 16px 10px 10px;font-size:16px;box-shadow:0 8px 24px rgba(30,40,60,.2)}
+.hud-f .face{flex:none;width:44px;height:44px;border-radius:6px;background:#cf874a;color:#fff;display:grid;place-items:center;font-weight:700;font-size:19px}
+.hud-f .card b{display:block;font-size:13px;color:#7a5530}
 
 /* Scheda dello stile e confronto */
 .about{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:20px 40px;margin:30px 0 10px}
@@ -119,7 +128,7 @@ footer p{margin:0;max-width:75ch;font-size:17px}
   .tabs{grid-template-columns:minmax(0,1fr)}
   .stage{aspect-ratio:4/5;max-height:70vh}
   .about,.grid{grid-template-columns:minmax(0,1fr)}
-  .hud-a .row,.hud-b .row,.hud-c .row,.hud-d .row,.hud-e .row{right:12px;top:66px}
+  .hud-a .row,.hud-b .row,.hud-c .row,.hud-d .row,.hud-e .row,.hud-f .row{right:12px;top:66px}
   .hud-c .sub{font-size:18px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
@@ -128,8 +137,8 @@ footer p{margin:0;max-width:75ch;font-size:17px}
 <body>
 <header><div class="wrap"><span class="brand">Deal Da Car</span><span>Prova di stile · officina del capitolo 1</span></div></header>
 <main class="wrap">
-  <h1>Cinque stili 3D per l'officina di Gino</h1>
-  <p class="lede">La stessa scena disegnata in cinque modi: l'officina di San Brunello, la Valtena Lumo sul ponte, un cliente sul piazzale e Gino sulla porta. D ed E seguono le due immagini di riferimento, con una vegetazione più curata: ciuffi d'erba mossi dal vento, graminacee, siepi e alberi a più chiome. Ruota la scena, avvicinati, togli il tetto, poi scegli lo stile.</p>
+  <h1>Sei stili 3D per l'officina di Gino</h1>
+  <p class="lede">La stessa scena disegnata in sei modi: l'officina di San Brunello, la Valtena Lumo sul ponte, un cliente sul piazzale e Gino in officina. D ed E seguono le prime due immagini di riferimento, con una vegetazione più curata. F segue lo spaccato esploso: l'officina divisa in strati, dalla platea alle capriate. Ruota la scena, avvicinati, aprila, poi scegli lo stile.</p>
 
   <div class="tabs" role="tablist" aria-label="Stili">
     <button role="tab" id="tab-diorama" data-id="diorama" aria-selected="true" aria-controls="stage"><b>A</b><strong>Diorama low-poly</strong><small>Un plastico in miniatura, luce di mattina</small></button>
@@ -137,6 +146,7 @@ footer p{margin:0;max-width:75ch;font-size:17px}
     <button role="tab" id="tab-notte" data-id="notte" aria-selected="false" aria-controls="stage"><b>C</b><strong>Notte cinematica</strong><small>Neon, pioggia e asfalto bagnato</small></button>
     <button role="tab" id="tab-sera" data-id="sera" aria-selected="false" aria-controls="stage"><b>D</b><strong>Miniatura serale</strong><small>Dal riferimento 1: modellino all'imbrunire</small></button>
     <button role="tab" id="tab-archviz" data-id="archviz" aria-selected="false" aria-controls="stage"><b>E</b><strong>Rendering architettonico</strong><small>Dal riferimento 2: luce del giorno, vetro e verde</small></button>
+    <button role="tab" id="tab-spaccato" data-id="spaccato" aria-selected="false" aria-controls="stage"><b>F</b><strong>Spaccato esploso</strong><small>Dal riferimento 4: l'officina a strati</small></button>
   </div>
 
   <section class="stage" id="stage" data-style="diorama" role="tabpanel" aria-label="Scena 3D">
@@ -186,11 +196,20 @@ footer p{margin:0;max-width:75ch;font-size:17px}
       </div>
       <div class="card"><span class="face">G</span><span><b>Gino</b>La cantina non si apre. Mai.</span></div>
     </div>
+    <div class="hud hud-f" data-for="spaccato" aria-hidden="true" hidden>
+      <div class="row">
+        <span class="chip"><b>Giorno 1</b> · 11:00</span>
+        <span class="chip"><b>€ 5.000</b></span>
+        <span class="chip"><span class="stars">★★★★★<i style="width:50%">★★★★★</i></span></span>
+        <span class="chip">Lavori 0/20</span>
+      </div>
+      <div class="card"><span class="face">G</span><span><b>Gino</b>La cantina non si apre. Mai.</span></div>
+    </div>
 
     <button class="tool" id="interior" type="button" aria-pressed="false">Vedi dentro</button>
     <div class="loading" id="loading">Carico la scena…</div>
   </section>
-  <p class="hint">Trascina per ruotare, rotella o due dita per lo zoom. «Vedi dentro» toglie il tetto, come farebbe il gioco.</p>
+  <p class="hint">Trascina per ruotare, rotella o due dita per lo zoom. Il pulsante in alto a destra apre l'officina come farebbe il gioco: toglie il tetto oppure, nello spaccato, ricompone e scompone gli strati.</p>
 
   <article class="about" data-for="diorama">
     <div>
@@ -285,6 +304,26 @@ footer p{margin:0;max-width:75ch;font-size:17px}
       </ul></div>
     </div>
   </article>
+  <article class="about" data-for="spaccato" hidden>
+    <div>
+      <h2>F · Spaccato esploso</h2>
+      <p>Come il rendering di cantiere che ti piace: l'officina divisa in strati sospesi nel cielo. Sotto c'è la platea in cemento, poi il solaio in legno chiaro con i travetti a vista, le pareti a telaio in acciaio leggero e le finestre bianche che escono dalla parete con architrave e davanzale in mattoni. Sopra vengono il primo piano con l'ufficio di Gino, la scala in legno e le capriate arancio con l'isolante e le tegole di gronda; i pluviali scendono fino a terra. «Ricomponi» rimette intonaco e tegole e lascia un angolo tagliato per guardare dentro. La cantina è l'unico blocco che non si apre mai.</p>
+    </div>
+    <div>
+      <h3>Punti forti</h3>
+      <ul>
+        <li>Si vede tutto, piano per piano, senza togliere niente: ottimo per gestire postazioni, ponti e magazzino.</li>
+        <li>Ogni miglioria del gioco diventa uno strato che si monta: un ponte nuovo, il primo piano, il tetto rifatto.</li>
+        <li>Racconta da solo: in un edificio tutto aperto, la cantina chiusa incuriosisce subito.</li>
+        <li>Luce chiara e materiali veri, ma con forme semplici: resta leggibile anche da lontano.</li>
+      </ul>
+      <div class="con"><h3>Da tenere a mente</h3>
+      <ul>
+        <li>Ogni edificio va costruito a strati (solai, telai, capriate): più lavoro di D, meno di E.</li>
+        <li>Tono da tavola tecnica: per le scene di trama più cupe servono luci dedicate, come nella notte C.</li>
+      </ul></div>
+    </div>
+  </article>
 
   <section class="compare">
     <h2>Come si confrontano</h2>
@@ -292,28 +331,31 @@ footer p{margin:0;max-width:75ch;font-size:17px}
     <div class="grid" id="grid"></div>
   </section>
 
-  <footer><p>Scrivimi in chat la lettera che preferisci. Si può anche mescolare: per esempio la miniatura D per la gestione di tutti i giorni, con una versione diurna, e il rendering E o la notte C per le scene di trama.</p></footer>
+  <footer><p>Scrivimi in chat la lettera che preferisci. Si può anche mescolare: per esempio lo spaccato F per la gestione di tutti i giorni e la notte C per i momenti di trama.</p></footer>
 </main>
 
 <script type="module">
 {
-  const MODULES = { diorama: './scene-diorama.js', voxel: './scene-voxel.js', notte: './scene-notte.js', sera: './scene-sera.js', archviz: './scene-archviz.js' };
+  const MODULES = { diorama: './scene-diorama.js', voxel: './scene-voxel.js', notte: './scene-notte.js', sera: './scene-sera.js', archviz: './scene-archviz.js', spaccato: './scene-spaccato.js' };
   const CRITERIA = [
-    ['Si capisce cosa succede in officina', { A: 5, B: 4, C: 3, D: 4, E: 3 }],
-    ['Atmosfera per la trama', { A: 3, B: 2, C: 5, D: 4, E: 4 }],
-    ['Facilità nel creare auto, persone e sedi', { A: 4, B: 5, C: 2, D: 4, E: 2 }],
-    ['Leggerezza su tablet e PC modesti', { A: 5, B: 4, C: 2, D: 3, E: 2 }],
+    ['Si capisce cosa succede in officina', { A: 5, B: 4, C: 3, D: 4, E: 3, F: 5 }],
+    ['Atmosfera per la trama', { A: 3, B: 2, C: 5, D: 4, E: 4, F: 3 }],
+    ['Facilità nel creare auto, persone e sedi', { A: 4, B: 5, C: 2, D: 4, E: 2, F: 3 }],
+    ['Leggerezza su tablet e PC modesti', { A: 5, B: 4, C: 2, D: 3, E: 2, F: 3 }],
   ];
-  const LETTER = { diorama: 'A', voxel: 'B', notte: 'C', sera: 'D', archviz: 'E' };
+  const LETTER = { diorama: 'A', voxel: 'B', notte: 'C', sera: 'D', archviz: 'E', spaccato: 'F' };
+  // Testo del pulsante: [non premuto, premuto].
+  const LABELS = { spaccato: ['Ricomponi', 'Esplodi'] };
+  const DEFAULT_LABELS = ['Vedi dentro', 'Rimetti il tetto'];
 
   const $ = (id) => document.getElementById(id);
   const stage = $('stage'), gl = $('gl'), loading = $('loading'), toggle = $('interior');
   const tabs = [...document.querySelectorAll('.tabs button')];
-  let current = null, token = 0, interior = false;
+  let current = null, token = 0, interior = false, labels = DEFAULT_LABELS;
 
   const renderCompare = (letter) => {
     $('grid').innerHTML = CRITERIA.map(([label, s]) => `
-      <div class="crit"><h3>${label}</h3>${['A', 'B', 'C', 'D', 'E'].map((k) => `
+      <div class="crit"><h3>${label}</h3>${['A', 'B', 'C', 'D', 'E', 'F'].map((k) => `
         <div class="bar${k === letter ? ' on' : ''}"><span>${k}</span><div><span style="width:${s[k] * 20}%"></span></div><span>${s[k]}/5</span></div>`).join('')}
       </div>`).join('');
   };
@@ -324,6 +366,8 @@ footer p{margin:0;max-width:75ch;font-size:17px}
     for (const t of tabs) t.setAttribute('aria-selected', String(t.dataset.id === id));
     for (const el of document.querySelectorAll('[data-for]')) el.hidden = el.dataset.for !== id;
     stage.dataset.style = id;
+    labels = LABELS[id] || DEFAULT_LABELS;
+    toggle.textContent = labels[interior ? 1 : 0];
     stage.setAttribute('aria-labelledby', 'tab-' + id);
     renderCompare(LETTER[id]);
     loading.hidden = false;
@@ -360,7 +404,7 @@ footer p{margin:0;max-width:75ch;font-size:17px}
   toggle.addEventListener('click', () => {
     interior = !interior;
     toggle.setAttribute('aria-pressed', String(interior));
-    toggle.textContent = interior ? 'Rimetti il tetto' : 'Vedi dentro';
+    toggle.textContent = labels[interior ? 1 : 0];
     current?.setInterior(interior);
   });
   addEventListener('hashchange', () => show(fromHash()));
