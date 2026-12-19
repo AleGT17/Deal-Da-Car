@@ -47,9 +47,9 @@ Ogni fase si sblocca raggiungendo **obiettivi** (soldi, reputazione, lavori comp
 ### Fase 1 — "Il Garage del Borgo" (officina di paese)
 
 - **Situazione**: hai rilevato l'officina del vecchio *Gino*, che va in pensione. Hai €5.000, un ponte sollevatore, una cassetta attrezzi e un debito con la banca.
-- **Lavori disponibili**: tagliandi, cambio olio, freni, gomme, batterie, marmitte. Clienti: gente del paese, trattori e Ape compresi.
+- **Lavori disponibili**: tagliandi, cambio olio, freni, gomme, batterie, marmitte. Clienti: gente del paese, trattori e motocarri compresi.
 - **Meccaniche introdotte**: diagnosi, preventivo, ricambi, ore di lavoro, reputazione a stelle, rata del prestito.
-- **Personaggi**: Gino (tutorial, dà consigli), il fornitore di ricambi *Ricambi Martelli*, la signora Pina (cliente fissa, porta sempre la stessa Panda… pardon, *Korvan Pupa*).
+- **Personaggi**: Gino (tutorial, dà consigli), il fornitore di ricambi *Ricambi Martelli*, la signora Pina (cliente fissa, porta sempre la stessa *Korvan Pupa* del 1998).
 - **Obiettivo per avanzare**: 30 lavori completati, reputazione ★★★, €20.000 in cassa, prestito estinto.
 
 ### Fase 2 — "Autofficina [Tuo Nome]" (officina strutturata)
