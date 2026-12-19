@@ -4,7 +4,10 @@
 // con l'isolante. «Ricomponi» la richiude: intonaco e tegole tornano al loro
 // posto, con un angolo tagliato per guardare dentro. La cantina resta chiusa.
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createStage, makeCar, makePerson, canvasTexture, shadows, rng } from './shared.js';
@@ -21,82 +24,195 @@ const yTop = (x) => RIDGE - Math.abs(x) * SLOPE; // filo superiore dei puntoni
 export async function mount(container) {
   await document.fonts.load('700 80px Archivo');
 
-  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  // Telefoni e tablet: ombre e occlusione più leggere.
+  const low = matchMedia('(max-width: 760px), (pointer: coarse)').matches;
+
+  // L'antialiasing lo fa il compositore (MSAA sul buffer HDR), non il canvas.
+  const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.0;
+  // Neutral tiene i colori dei materiali (legno arancio, cielo azzurro) senza
+  // virarli come fa ACES: è la resa da catalogo del riferimento.
+  renderer.toneMapping = THREE.NeutralToneMapping;
+  renderer.toneMappingExposure = 1.2;
 
   const scene = new THREE.Scene();
   // Cielo azzurro che schiarisce verso l'orizzonte, terreno color malva.
-  const sky = canvasTexture(4, 512, (g, w, h) => {
+  const gradient = (stops) => canvasTexture(4, 512, (g, w, h) => {
     const grd = g.createLinearGradient(0, 0, 0, h);
-    grd.addColorStop(0, '#6f8fb8'); grd.addColorStop(0.3, '#8ea7c6'); grd.addColorStop(0.47, '#bcc7d3'); grd.addColorStop(0.4995, '#cad1d9');
-    grd.addColorStop(0.5005, '#a89d9c'); grd.addColorStop(1, '#8a7e7d');
+    for (const [k, c] of stops) grd.addColorStop(k, c);
     g.fillStyle = grd; g.fillRect(0, 0, w, h);
   });
+  const SKY = [[0, '#6f8fb8'], [0.3, '#8ea7c6'], [0.47, '#bcc7d3'], [0.4995, '#cad1d9']];
+  const sky = gradient([...SKY, [0.5005, '#a89d9c'], [1, '#8a7e7d']]);
   sky.mapping = THREE.EquirectangularReflectionMapping;
   scene.background = sky;
   scene.fog = new THREE.Fog(0xa89d9c, 70, 240);
 
-  const camera = new THREE.PerspectiveCamera(31, 16 / 9, 0.5, 600);
+  // near e far stretti: la profondità serve precisa all'occlusione ambientale.
+  const camera = new THREE.PerspectiveCamera(31, 16 / 9, 1, 260);
 
+  // Luce del cielo: l'ambiente che illumina e si riflette è lo stesso cielo dello
+  // sfondo, con il sole come un disco molto luminoso. Il vetro ha un cielo suo,
+  // azzurro anche sotto l'orizzonte, così le finestre riflettono il cielo.
+  const SUN = new THREE.Vector3(-13, 24, 17);
   const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  const skyLight = (tex, sunPower) => {
+    const env = new THREE.Scene();
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(50, 48, 24), new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide }));
+    const disc = new THREE.Mesh(new THREE.SphereGeometry(2.4, 16, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xfff1df).multiplyScalar(sunPower) }));
+    disc.position.copy(SUN).setLength(45);
+    env.add(dome, disc);
+    const rt = pmrem.fromScene(env, 0, 0.1, 100);
+    for (const m of [dome, disc]) { m.geometry.dispose(); m.material.dispose(); }
+    return rt;
+  };
+  const glassSky = gradient([...SKY, [0.5005, '#c6cfd9'], [0.7, '#aab7c5'], [1, '#95a3b3']]);
+  const envRT = skyLight(sky, 24);
+  const glassRT = skyLight(glassSky, 40);
+  glassSky.dispose();
   pmrem.dispose();
-  scene.environmentIntensity = 0.45;
-  scene.add(new THREE.HemisphereLight(0xc4d4ea, 0x9a8e8d, 1.05));
-  const sun = new THREE.DirectionalLight(0xfff1df, 2.3);
-  sun.position.set(-13, 24, 17);
+  scene.environment = envRT.texture;
+  scene.environmentIntensity = 1.15;
+  scene.add(new THREE.HemisphereLight(0xc4d4ea, 0x9a8e8d, 0.3));
+  const sun = new THREE.DirectionalLight(0xfff1df, 2.5);
+  sun.position.copy(SUN);
   sun.target.position.set(0, 3, 0);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
-  Object.assign(sun.shadow.camera, { left: -17, right: 17, top: 17, bottom: -17, near: 4, far: 70 });
-  sun.shadow.radius = 5;
-  sun.shadow.blurSamples = 16;
-  sun.shadow.bias = -0.0004;
-  sun.shadow.normalBias = 0.03;
+  sun.shadow.mapSize.setScalar(low ? 2048 : 4096);
+  Object.assign(sun.shadow.camera, { left: -17, right: 17, top: 17, bottom: -17, near: 4, far: 64 });
+  sun.shadow.radius = low ? 2 : 3;
+  sun.shadow.bias = -0.0002;
+  sun.shadow.normalBias = 0.02;
   scene.add(sun, sun.target);
 
   const r = rng(41);
+  const rt = rng(97); // solo per le texture
   const std = (color, roughness = 0.85, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...extra });
 
   // --- Materiali -------------------------------------------------------------
-  const grainTex = (base, dark) => canvasTexture(256, 64, (g, w, h) => {
+  // Le texture sono misurate in metri: `size` è quanto copre una ripetizione
+  // (le coordinate UV dei pezzi sono in metri, vedi `bx`).
+  const tiled = (w, h, size, draw) => {
+    const t = canvasTexture(w, h, draw);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(1 / size[0], 1 / size[1]);
+    return t;
+  };
+  const rgba = (c, a) => `rgba(${c},${a.toFixed(3)})`;
+  // Legno: fasce di colore, venature lunghe e qualche nodo. La stessa immagine fa
+  // da rilievo, così le venature catturano la luce radente.
+  const wood = (base, light, dark, size = [1.6, 0.4], knots = 1) => tiled(512, 128, size, (g, w, h) => {
     g.fillStyle = base; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 60; i++) {
-      g.strokeStyle = `rgba(${dark},${0.15 + r() * 0.3})`;
-      g.lineWidth = 0.5 + r() * 1.4;
-      const y = r() * h;
-      g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(w * 0.3, y + (r() - 0.5) * 6, w * 0.7, y + (r() - 0.5) * 6, w, y + (r() - 0.5) * 5); g.stroke();
+    for (let i = 0; i < 16; i++) {
+      g.fillStyle = rgba(rt() < 0.5 ? light : dark, 0.05 + rt() * 0.1);
+      g.fillRect(0, rt() * h, w, 2 + rt() * 14);
+    }
+    for (let i = 0; i < 110; i++) {
+      g.strokeStyle = rgba(dark, 0.1 + rt() * 0.35);
+      g.lineWidth = 0.4 + rt() * 1.3;
+      const y = rt() * h;
+      g.beginPath(); g.moveTo(-4, y);
+      g.bezierCurveTo(w * 0.33, y + (rt() - 0.5) * 7, w * 0.66, y + (rt() - 0.5) * 7, w + 4, y + (rt() - 0.5) * 2);
+      g.stroke();
+    }
+    for (let i = 0; i < knots; i++) {
+      const x = 60 + rt() * (w - 120), y = 24 + rt() * (h - 48);
+      for (let k = 6; k > 0; k--) {
+        g.strokeStyle = rgba(dark, 0.15 + 0.08 * (6 - k));
+        g.lineWidth = 1.1;
+        g.beginPath(); g.ellipse(x, y, k * 3.2, k * 1.4, 0, 0, Math.PI * 2); g.stroke();
+      }
+      g.fillStyle = rgba(dark, 0.75);
+      g.beginPath(); g.ellipse(x, y, 3, 1.6, 0, 0, Math.PI * 2); g.fill();
     }
   });
-  const timber = std(0xffffff, 0.7, { map: grainTex('#cf874a', '130,70,30') });       // capriate
-  const joist = std(0xffffff, 0.75, { map: grainTex('#e2c286', '150,105,55') });      // solai e scala
-  const deck = std(0xffffff, 0.7, { map: grainTex('#d6aa72', '120,80,40') });
-  const steelStud = std(0xbfc4c9, 0.4, { metalness: 0.55 });
-  const plaster = std(0xf3f1ec, 0.92);
-  const board = std(0xf1f0ed, 0.9);
-  const insulation = std(0xcbbd62, 0.95);
-  const concrete = std(0xa9a6a1, 0.95);
-  const screed = std(0xb7b4ae, 0.45);
-  const frameWhite = std(0xf8f8f6, 0.45);
-  const glass = std(0xe3ecf2, 0.08, { metalness: 0.25, transparent: true, opacity: 0.55, depthWrite: false });
-  const steel = std(0x2b2e33, 0.5, { metalness: 0.4 });
-  const pipeMat = std(0x34373c, 0.45, { metalness: 0.3 });
-  const liftMat = std(0x2c5d8f, 0.45, { metalness: 0.4 });
-  const doorMat = std(0xb06d3b, 0.6);
-  const terracotta = std(0xc2643d, 0.8);
-  const brickTex = canvasTexture(256, 64, (g, w, h) => {
-    g.fillStyle = '#e2d3c4'; g.fillRect(0, 0, w, h);
-    for (let row = 0; row < 4; row++) for (let x = row % 2 ? -16 : 0; x < w; x += 32) {
-      g.fillStyle = `hsl(${12 + r() * 8}, ${45 + r() * 15}%, ${38 + r() * 12}%)`;
-      g.fillRect(x + 1, row * 16 + 1, 30, 14);
+  const woodMat = (tex, roughness) => std(0xffffff, roughness, { map: tex, bumpMap: tex, bumpScale: 1.6 });
+  const timber = woodMat(wood('#cf874a', '240,170,105', '115,58,22'), 0.6);           // capriate
+  const joist = woodMat(wood('#e2c286', '248,222,170', '146,100,50'), 0.66);          // solai e scala
+  // Pannelli del solaio: compensato 2,4 × 1,2 m con la fuga tra un foglio e l'altro.
+  const deckTex = tiled(512, 256, [2.4, 1.2], (g, w, h) => {
+    g.fillStyle = '#d6aa72'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 10; i++) {
+      g.fillStyle = rgba(rt() < 0.5 ? '240,200,140' : '150,100,50', 0.05 + rt() * 0.08);
+      g.fillRect(0, rt() * h, w, 6 + rt() * 30);
+    }
+    for (let i = 0; i < 160; i++) {
+      g.strokeStyle = rgba('130,85,40', 0.06 + rt() * 0.2);
+      g.lineWidth = 0.5 + rt();
+      const y = rt() * h;
+      g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(w * 0.3, y + (rt() - 0.5) * 10, w * 0.7, y + (rt() - 0.5) * 10, w, y); g.stroke();
+    }
+    g.fillStyle = 'rgba(95,60,28,.6)';
+    g.fillRect(0, 0, w, 2); g.fillRect(0, 0, 2, h);
+  });
+  const deck = std(0xffffff, 0.62, { map: deckTex, bumpMap: deckTex, bumpScale: 1.2 });
+  // Grana fine per intonaco, cartongesso e massetto; macchie per il cemento.
+  const grit = (base, spread, size, n = 9000) => tiled(256, 256, [size, size], (g, w, h) => {
+    g.fillStyle = base; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < n; i++) {
+      const v = rt() < 0.5 ? '0,0,0' : '255,255,255';
+      g.fillStyle = rgba(v, rt() * spread);
+      g.fillRect(rt() * w, rt() * h, 1 + rt() * 1.6, 1 + rt() * 1.6);
     }
   });
-  brickTex.wrapS = brickTex.wrapT = THREE.RepeatWrapping;
-  brickTex.repeat.set(2, 1);
-  const brick = std(0xffffff, 0.85, { map: brickTex });
+  const concreteTex = tiled(512, 512, [3, 3], (g, w, h) => {
+    g.fillStyle = '#aaa7a2'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 50; i++) {
+      const x = rt() * w, y = rt() * h, rad = 20 + rt() * 80;
+      const c = rt() < 0.5 ? '70,68,64' : '225,222,216';
+      const grd = g.createRadialGradient(x, y, 0, x, y, rad);
+      grd.addColorStop(0, rgba(c, 0.05 + rt() * 0.08)); grd.addColorStop(1, rgba(c, 0));
+      g.fillStyle = grd; g.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+    }
+    for (let i = 0; i < 16000; i++) {
+      g.fillStyle = rgba(rt() < 0.5 ? '40,40,40' : '255,255,255', rt() * 0.12);
+      g.fillRect(rt() * w, rt() * h, 1 + rt(), 1 + rt());
+    }
+    for (let i = 0; i < 500; i++) {
+      g.fillStyle = rgba('50,48,45', 0.25 + rt() * 0.3);
+      g.beginPath(); g.arc(rt() * w, rt() * h, 0.6 + rt() * 1.3, 0, Math.PI * 2); g.fill();
+    }
+  });
+  // Lana minerale: fibre corte incrociate.
+  const woolTex = tiled(256, 256, [0.8, 0.8], (g, w, h) => {
+    g.fillStyle = '#cbbd62'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 3000; i++) {
+      const x = rt() * w, y = rt() * h, a = rt() * Math.PI, l = 3 + rt() * 11;
+      g.strokeStyle = rt() < 0.55 ? rgba('252,238,160', 0.15 + rt() * 0.3) : rgba('118,98,28', 0.1 + rt() * 0.25);
+      g.lineWidth = 0.6 + rt();
+      g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke();
+    }
+  });
+  const plasterTex = grit('#f3f1ec', 0.08, 1.5);
+  const boardTex = grit('#f1f0ed', 0.04, 1.2, 5000);
+  const screedTex = grit('#b9b6b0', 0.09, 2, 12000);
+  const steelStud = std(0xbfc5cc, 0.34, { metalness: 0.7 });                        // acciaio zincato
+  const plaster = std(0xffffff, 0.9, { map: plasterTex, bumpMap: plasterTex, bumpScale: 0.9 });
+  const board = std(0xffffff, 0.82, { map: boardTex, bumpMap: boardTex, bumpScale: 0.4 });
+  const insulation = std(0xffffff, 0.95, { map: woolTex, bumpMap: woolTex, bumpScale: 2.5 });
+  const concrete = std(0xffffff, 0.9, { map: concreteTex, bumpMap: concreteTex, bumpScale: 0.8 });
+  const screed = std(0xffffff, 0.32, { map: screedTex, bumpMap: screedTex, bumpScale: 0.3 });
+  const frameWhite = std(0xf7f7f5, 0.26);
+  // Vetro: riflette il cielo del vetro, lascia intravedere l'interno.
+  const glass = std(0xb9cad7, 0.04, { metalness: 0.5, transparent: true, opacity: 0.5, depthWrite: false, envMap: glassRT.texture, envMapIntensity: 1.25 });
+  const steel = std(0x2b2e33, 0.42, { metalness: 0.5 });
+  const pipeMat = std(0x34373c, 0.38, { metalness: 0.4 });
+  const liftMat = std(0x2c5d8f, 0.38, { metalness: 0.45 });
+  const doorMat = woodMat(wood('#b06d3b', '210,140,85', '95,50,20', [1.2, 0.6], 0), 0.55);
+  const terracotta = std(0xc2643d, 0.75);
+  const brickTex = tiled(512, 128, [2.0, 0.3], (g, w, h) => {
+    g.fillStyle = '#ddd0c2'; g.fillRect(0, 0, w, h);
+    for (let row = 0; row < 4; row++) for (let x = row % 2 ? -32 : 0; x < w; x += 64) {
+      g.fillStyle = `hsl(${12 + rt() * 8}, ${45 + rt() * 15}%, ${36 + rt() * 12}%)`;
+      g.fillRect(x + 2, row * 32 + 2, 60, 28);
+      for (let k = 0; k < 40; k++) {
+        g.fillStyle = rgba(rt() < 0.5 ? '40,15,5' : '255,200,170', rt() * 0.18);
+        g.fillRect(x + 2 + rt() * 58, row * 32 + 2 + rt() * 26, 2, 2);
+      }
+    }
+  });
+  const brick = std(0xffffff, 0.85, { map: brickTex, bumpMap: brickTex, bumpScale: -2 });
   const tileTex = canvasTexture(256, 256, (g, w, h) => {
     for (let x = 0; x < w; x += 16) {
       const grd = g.createLinearGradient(x, 0, x + 16, 0);
@@ -107,10 +223,30 @@ export async function mount(container) {
     for (let y = 0; y < h; y += 32) g.fillRect(0, y + 29, w, 3);
   });
   tileTex.wrapS = tileTex.wrapT = THREE.RepeatWrapping;
+  // Lamiera grecata scura: un filo di lucido per prendere il riflesso del cielo.
+  const tileMat = (t) => std(0xffffff, 0.48, { map: t, bumpMap: t, bumpScale: 1.5, metalness: 0.2 });
 
   // --- Utilità: pezzi uniti in un'unica mesh --------------------------------------
+  // UV in metri, con la venatura lungo il lato più lungo del pezzo e uno
+  // scostamento casuale perché due travi uguali non mostrino lo stesso disegno.
+  const meterUV = (g, dims) => {
+    const pos = g.attributes.position, nor = g.attributes.normal, uv = g.attributes.uv;
+    const long = dims.indexOf(Math.max(...dims));
+    const ou = rt() * 8, ov = rt() * 8;
+    const p = [0, 0, 0], n = [0, 0, 0];
+    for (let i = 0; i < pos.count; i++) {
+      p[0] = pos.getX(i); p[1] = pos.getY(i); p[2] = pos.getZ(i);
+      n[0] = Math.abs(nor.getX(i)); n[1] = Math.abs(nor.getY(i)); n[2] = Math.abs(nor.getZ(i));
+      const face = n.indexOf(Math.max(...n));
+      const [a, b] = [0, 1, 2].filter((k) => k !== face);
+      const ua = a === long || b === long ? long : dims[a] >= dims[b] ? a : b;
+      const va = ua === a ? b : a;
+      uv.setXY(i, p[ua] + ou, p[va] + ov);
+    }
+    return g;
+  };
   const bx = (w, h, d, x, y, z, rz = 0, ry = 0) => {
-    const g = new THREE.BoxGeometry(w, h, d).toNonIndexed();
+    const g = meterUV(new THREE.BoxGeometry(w, h, d).toNonIndexed(), [w, h, d]);
     if (rz) g.rotateZ(rz);
     if (ry) g.rotateY(ry);
     g.translate(x, y, z);
@@ -119,7 +255,8 @@ export async function mount(container) {
   const beam = (x0, y0, x1, y1, z, w = 0.08, h = 0.18) =>
     bx(Math.hypot(x1 - x0, y1 - y0), h, w, (x0 + x1) / 2, (y0 + y1) / 2, z, Math.atan2(y1 - y0, x1 - x0));
   const beamZ = (z0, y0, z1, y1, x, w = 0.08, h = 0.18) => {
-    const g = new THREE.BoxGeometry(Math.hypot(z1 - z0, y1 - y0), h, w).toNonIndexed();
+    const len = Math.hypot(z1 - z0, y1 - y0);
+    const g = meterUV(new THREE.BoxGeometry(len, h, w).toNonIndexed(), [len, h, w]);
     g.rotateZ(Math.atan2(y1 - y0, z1 - z0));
     g.rotateY(-Math.PI / 2);
     g.translate(x, (y0 + y1) / 2, (z0 + z1) / 2);
@@ -199,16 +336,19 @@ export async function mount(container) {
   korvan.rotation.y = -1.85;
   base.add(korvan);
 
-  // Pluviali: dalla gronda fino a terra, si allungano quando il tetto sale.
+  // Pluviali: dalla gronda fino a terra, si allungano quando il tetto sale. A
+  // officina chiusa il collo d'oca li riporta contro il muro; esplosa scendono dritti.
   const downpipes = [];
-  for (const x of [-6.12, 6.12]) for (const z of [-4.3, 4.3]) {
-    const g = new THREE.CylinderGeometry(0.045, 0.045, 1, 8);
-    g.translate(0, 0.5, 0);
-    const p = new THREE.Mesh(g, pipeMat);
-    p.position.set(x, 0, z);
-    p.castShadow = true;
-    base.add(p);
-    downpipes.push(p);
+  const pipeGeo = new THREE.CylinderGeometry(0.045, 0.045, 1, 10);
+  pipeGeo.translate(0, 0.5, 0);
+  const neckGeo = new THREE.CylinderGeometry(0.045, 0.045, 1, 10);
+  for (const sx of [-1, 1]) for (const z of [-4.3, 4.3]) {
+    const pipe = new THREE.Mesh(pipeGeo, pipeMat);
+    const neck = new THREE.Mesh(neckGeo, pipeMat);
+    pipe.position.z = z;
+    pipe.castShadow = neck.castShadow = true;
+    base.add(pipe, neck);
+    downpipes.push({ pipe, neck, sx, z });
   }
 
   // --- Piano terra --------------------------------------------------------------------
@@ -485,7 +625,7 @@ export async function mount(container) {
     const g = new THREE.BoxGeometry(band, 0.06, 9.0);
     g.rotateZ(-s * PITCH);
     g.translate(cx, yTop(cx) + 0.1, 0);
-    const m = new THREE.Mesh(g, std(0xffffff, 0.7, { map: t }));
+    const m = new THREE.Mesh(g, tileMat(t));
     m.castShadow = m.receiveShadow = true;
     trusses.add(m);
     const gutter = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 9.1, 10), pipeMat);
@@ -524,7 +664,7 @@ export async function mount(container) {
     const g = new THREE.BoxGeometry(L, 0.08, z1 - z0);
     g.rotateZ(-s * PITCH);
     g.translate(s * 3.05, yTop(3.05) + 0.19, (z0 + z1) / 2);
-    const m = new THREE.Mesh(g, std(0xffffff, 0.7, { map: t }));
+    const m = new THREE.Mesh(g, tileMat(t));
     m.castShadow = m.receiveShadow = true;
     skinRoof.add(m);
   };
@@ -536,14 +676,25 @@ export async function mount(container) {
   const progress = (d, e) => ease(THREE.MathUtils.clamp((e - d) / (1 - DMAX), 0, 1));
   let E = 1, raf = 0;
   const trussPart = parts.find((p) => p.obj === trusses);
+  const pipeA = new THREE.Vector3(), pipeB = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
   const apply = () => {
     for (const p of parts) {
       const k = progress(p.d, E);
       p.obj.position.copy(p.off).multiplyScalar(k);
       if (p.skin) p.obj.visible = k < 0.45;
     }
-    const top = yTop(6.04) - 0.2 + trussPart.off.y * progress(trussPart.d, E);
-    for (const p of downpipes) p.scale.y = top;
+    const kt = progress(trussPart.d, E);
+    const top = yTop(6.04) - 0.2 + trussPart.off.y * kt;
+    const xw = THREE.MathUtils.lerp(5.2, 6.12, kt); // filo del muro → filo della gronda
+    for (const { pipe, neck, sx, z } of downpipes) {
+      pipe.position.x = sx * xw;
+      pipe.scale.y = top - 0.7;
+      pipeA.set(sx * xw, top - 0.7, z);
+      pipeB.set(sx * 6.12, top - 0.02, z);
+      neck.position.addVectors(pipeA, pipeB).multiplyScalar(0.5);
+      neck.scale.y = pipeA.distanceTo(pipeB);
+      neck.quaternion.setFromUnitVectors(UP, pipeB.sub(pipeA).normalize());
+    }
     const show = THREE.MathUtils.clamp((E - 0.7) / 0.3, 0, 1);
     for (const t of tags) {
       t.visible = show > 0 && !narrow;
@@ -583,16 +734,52 @@ export async function mount(container) {
   const labels = new CSS2DRenderer();
   labels.domElement.style.cssText = 'position:absolute;inset:0;pointer-events:none';
   container.appendChild(labels.domElement);
+
+  // Post-produzione: scena in HDR con MSAA, poi occlusione ambientale (GTAO)
+  // che scurisce angoli, incastri e appoggi, poi tone mapping e sRGB.
+  const hdr = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: low ? 2 : 4 });
+  const composer = new EffectComposer(renderer, hdr);
+  composer.addPass(new RenderPass(scene, camera));
+  const gtao = new GTAOPass(scene, camera, 1, 1, undefined,
+    { radius: 1.1, distanceExponent: 1, thickness: 0.45, distanceFallOff: 1, scale: 1.6, samples: low ? 8 : 16 },
+    { lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: low ? 8 : 16 });
+  // Restano fuori dal calcolo dell'occlusione i vetri (trasparenti) e i montanti
+  // in acciaio: sono così sottili che a schermo l'occlusione diventa una grana
+  // sporca. Il resto (solai, capriate, mobili, platea) la riceve e la proietta.
+  const skipAO = [];
+  scene.traverse((o) => { if (o.isMesh && (o.material === glass || o.material === steelStud)) skipAO.push(o); });
+  const hideForAO = gtao._overrideVisibility.bind(gtao);
+  gtao._overrideVisibility = () => {
+    hideForAO();
+    for (const m of skipAO) if (m.visible) { m.visible = false; gtao._visibilityCache.push(m); }
+  };
+  // L'occlusione è morbida: non serve calcolarla alla piena densità di uno schermo retina.
+  const aoSize = gtao.setSize.bind(gtao);
+  gtao.setSize = (w, h) => {
+    const k = Math.min(1, 1.5 / renderer.getPixelRatio()) * (low ? 0.75 : 1);
+    aoSize(Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k)));
+  };
+  composer.addPass(gtao);
+  composer.addPass(new OutputPass());
+
   const overlay = {
-    render() { renderer.render(scene, camera); labels.render(scene, camera); },
+    render() { composer.render(); labels.render(scene, camera); },
     setSize(w, h) {
+      composer.setSize(w, h);
       labels.setSize(w, h);
       // Su schermi stretti le etichette coprirebbero la scena: le nascondiamo.
       narrow = w < 640;
       apply();
     },
-    setPixelRatio() {},
-    dispose() { labels.domElement.remove(); },
+    setPixelRatio(pr) { composer.setPixelRatio(pr); },
+    dispose() {
+      gtao.dispose();
+      composer.dispose();
+      hdr.dispose();
+      envRT.dispose();
+      glassRT.dispose();
+      labels.domElement.remove();
+    },
   };
 
   const target = new THREE.Vector3(0, 6.3, 0);
